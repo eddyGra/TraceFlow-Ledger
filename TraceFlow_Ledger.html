@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Inventario — Crust / WIP / Acabado</title>
+<style>
+:root{
+  /* --- PALETA DE COLORES ESTILO POWER BI (DARK ENTERPRISE) --- */
+  --bg: #111722;
+  --bg-alt: #161e2e;
+  --surface: #192233;
+  --surface-2: #253147;
+  --border: #2d3b54;
+  --pbi-blue: #00B0FF;
+  --pbi-blue-bright: #40C4FF;
+  --cream: #F5F7FA;
+  --cream-dim: #A0AEC0;
+  --green: #00E676;
+  --red: #FF5252;
+  --yellow: #FFD600;
+  --purple: #E040FB;
+  --mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  --sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  --radius: 4px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background: radial-gradient(ellipse at top left, rgba(0,176,255,0.05), transparent 60%), var(--bg);
+  color:var(--cream);
+  font-family:var(--sans);
+  min-height:100vh;
+  padding-bottom:60px;
+}
+.wrap{max-width:1400px;margin:0 auto;padding:0 24px;}
+
+/* ---------- header ---------- */
+header.top{
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(180deg, var(--bg-alt), var(--bg));
+  padding:22px 0 18px;
+}
+.top-row{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;}
+.brand{display:flex;align-items:center;gap:14px;}
+.brand .mark{
+  width:40px;height:40px;border-radius:var(--radius);
+  background: var(--pbi-blue);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;color:#111722;font-size:16px;
+  flex:none;
+}
+.brand h1{margin:0;font-size:20px;font-weight:700;letter-spacing:0.01em;color:var(--cream);}
+.brand p{margin:2px 0 0;font-size:12.5px;color:var(--cream-dim);}
+.status-line{font-family:var(--mono);font-size:11.5px;color:var(--cream-dim);text-align:right;line-height:1.6;}
+.status-line b{color:var(--pbi-blue-bright);font-weight:600;}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;}
+.dot.ok{background:var(--green);}
+.dot.warn{background:var(--yellow);}
+.dot.off{background:var(--red);}
+
+/* ---------- controls bar ---------- */
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 0 4px;}
+.btn{
+  font-family:var(--sans);font-size:12.5px;font-weight:600;
+  padding:9px 14px;border-radius:var(--radius);border:1px solid var(--border);
+  background:var(--surface);color:var(--cream);cursor:pointer;
+  display:inline-flex;align-items:center;gap:7px;transition:all .15s;
+}
+.btn:hover{border-color:var(--pbi-blue);background:var(--surface-2);}
+.btn.primary{background:var(--pbi-blue);border-color:var(--pbi-blue);color:#111722;}
+.btn.primary:hover{background:var(--pbi-blue-bright);border-color:var(--pbi-blue-bright);}
+.btn.ghost{background:transparent;}
+.btn input[type=file]{display:none;}
+.file-hint{font-size:11.5px;color:var(--cream-dim);}
+
+/* ---------- summary cards ---------- */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:22px 0;}
+.card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px;position:relative;overflow:hidden;
+}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--pbi-blue);}
+.card .label{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--cream-dim);margin-bottom:6px;}
+.card .value{font-family:var(--sans);font-size:28px;font-weight:700;color:var(--cream);}
+.card .sub{font-size:11.5px;color:var(--cream-dim);margin-top:4px;}
+.card.wip::before{background:var(--purple);}
+.card.acabado::before{background:var(--green);}
+.card.alert::before{background:var(--yellow);}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;}
+.tab{
+  padding:12px 18px;font-size:13.5px;font-weight:600;color:var(--cream-dim);
+  border-bottom:3px solid transparent;cursor:pointer;transition:all .15s;
+}
+.tab:hover{color:var(--cream);background-color: rgba(255,255,255,0.02);}
+.tab.active{color:var(--pbi-blue-bright);border-bottom-color:var(--pbi-blue-bright);background-color: rgba(0,176,255,0.05);}
+
+/* ---------- panels behavior ---------- */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ---------- toolbar ---------- */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;}
+.toolbar input[type=text], .toolbar select{
+  background:var(--surface);border:1px solid var(--border);color:var(--cream);
+  padding:8px 12px;border-radius:var(--radius);font-size:12.5px;font-family:var(--sans);
+}
+.toolbar input[type=text]{min-width:260px;}
+.toolbar input[type=text]:focus, .toolbar select:focus{outline:1px solid var(--pbi-blue);border-color:var(--pbi-blue);}
+.toolbar .count{margin-left:auto;font-size:12px;color:var(--cream-dim);font-family:var(--mono);}
+
+/* ---------- table ---------- */
+.table-wrap{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--surface);}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{
+  text-align:left;background:var(--bg-alt);color:var(--cream-dim);
+  font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:700;
+  padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;user-select:none;
+}
+thead th:hover{color:var(--pbi-blue-bright);background-color:var(--surface-2);}
+thead th.sorted::after{content:" 🔽";font-size:9px;margin-left:4px;}
+thead th.sorted.asc::after{content:" 🔼";font-size:9px;margin-left:4px;}
+tbody td{padding:9px 14px;border-bottom:1px solid var(--border);color:var(--cream);vertical-align:middle;}
+tbody tr{transition:background .1s;cursor:pointer;}
+tbody tr:hover{background:var(--surface-2);}
+tbody tr:last-child td{border-bottom:none;}
+.mono{font-family:var(--mono);font-size:12.5px;}
+.empty-row td{text-align:center;color:var(--cream-dim);padding:40px 14px;font-style:italic;}
+
+.pill{
+  display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;
+  font-family:var(--mono);
+}
+.pill.age-fresh{background:rgba(0,230,118,0.15);color:var(--green);}
+.pill.age-mid{background:rgba(255,214,0,0.15);color:var(--yellow);}
+.pill.age-old{background:rgba(255,82,82,0.15);color:var(--red);}
+.pill.approx{border:1px dashed var(--cream-dim);background:none;color:var(--cream-dim);}
+.tag-chip{
+  font-family:var(--sans);font-size:11px;color:var(--pbi-blue-bright);background: rgba(0,176,255,0.08);
+  border:1px solid rgba(0,176,255,0.3);border-radius:4px;padding:2px 8px;font-weight:600;
+}
+.tag-chip.purple{color:var(--purple);background:rgba(224,64,251,0.08);border-color:rgba(224,64,251,0.3);}
+
+/* ---------- timeline & lookup ---------- */
+.lookup-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px;}
+.lookup-box input{
+  width:100%;background:var(--bg-alt);border:1px solid var(--border);color:var(--cream);
+  padding:12px 14px;border-radius:var(--radius);font-family:var(--mono);font-size:14px;
+}
+.timeline{margin-top:18px;}
+.tl-item{position:relative;padding:0 0 18px 26px;border-left:2px dashed var(--border);margin-left:6px;}
+.tl-item:last-child{border-left-color:transparent;padding-bottom:0;}
+.tl-item::before{
+  content:"";position:absolute;left:-7px;top:2px;width:12px;height:12px;border-radius:50%;
+  background:var(--pbi-blue);border:2px solid var(--bg);
+}
+.tl-date{font-family:var(--mono);font-size:11.5px;color:var(--pbi-blue-bright);font-weight:600;}
+.tl-title{font-weight:700;font-size:14px;margin:2px 0 3px;}
+.tl-detail{font-size:12.5px;color:var(--cream-dim);line-height:1.5;}
+
+/* ---------- modal ---------- */
+.overlay{
+  display:none;position:fixed;inset:0;background:rgba(10,14,22,0.85);
+  align-items:center;justify-content:center;z-index:50;padding:20px;
+}
+.overlay.show{display:flex;}
+.modal{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  max-width:580px;width:100%;max-height:85vh;overflow-y:auto;padding:24px;
+}
+.modal h2{margin:0 0 4px;font-size:18px;font-weight:700;}
+.modal .close{float:right;cursor:pointer;color:var(--cream-dim);font-size:22px;line-height:1;}
+.modal .close:hover{color:var(--cream);}
+
+/* ---------- warnings & empty states ---------- */
+.empty-state{border:2px dashed var(--border);border-radius:var(--radius);padding:60px 30px;text-align:center;color:var(--cream-dim);}
+.empty-state b{color:var(--pbi-blue-bright);display:block;font-size:16px;margin-bottom:6px;}
+.footnote{font-size:11.5px;color:var(--cream-dim);margin-top:8px;line-height:1.6;}
+.warn-banner{
+  background:rgba(255,214,0,0.06);border:1px solid rgba(255,214,0,0.3);color:var(--yellow);
+  padding:12px 16px;border-radius:var(--radius);font-size:12.5px;margin-bottom:16px;display:none;
+}
+.warn-banner.show{display:block;}
+::selection{background:var(--pbi-blue);color:#111722;}
+input[type=date]{color-scheme:dark;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="top-row">
+      <div class="brand">
+        <div class="mark">E</div>
+        <div>
+          <h1>TraceFlow Ledger Control de Inventario </h1>
+          <p>Trazabilidad Integral Homologada · Módulos Locales de Operación</p>
+        </div>
+      </div>
+      <div class="status-line" id="statusLine">
+        <span class="dot off"></span>Esperando origen de datos...
+      </div>
+    </div>
+
+    <div class="controls">
+      <label class="btn primary">
+        📊 Cargar Excel Matriz
+        <input type="file" id="fileExcel" accept=".xlsx">
+      </label>
+      <label class="btn">
+        📂 Cargar Historial Antigüedad (.json)
+        <input type="file" id="fileBackup" accept=".json">
+      </label>
+      <button class="btn ghost" id="btnSaveBackup" disabled>💾 Exportar Snapshot (.json)</button>
+      <span class="file-hint" id="fileHint">El archivo auxiliar mantendrá congelada la antigüedad calculada de los lotes crudos.</span>
+    </div>
+  </header>
+
+  <div class="warn-banner" id="noBackupWarn">
+    ⚠️ <b>Aviso de Trazabilidad:</b> No se ha detectado un archivo indexador .json. Los lotes crudos e intermedios sin asignación previa registrarán su antigüedad estimada a partir del día de hoy.
+  </div>
+
+  <div id="emptyState" class="empty-state">
+    <b>Dashboard Inactivo</b>
+    Por favor integre un reporte consolidado en formato .xlsx del ERP que disponga de los rangos de inventario requeridos.
+  </div>
+
+  <div id="dashboard" style="display:none;">
+
+    <div class="cards" id="summaryCards"></div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="stock">Stock Crudo (Crust)</div>
+      <div class="tab" data-tab="wip">En Proceso (WIP)</div>
+      <div class="tab" data-tab="proceso">Terminado Activo (Acabado)</div>
+      <div class="tab" data-tab="buscar">Rastreo Universal de Lote</div>
+    </div>
+
+    <!-- PANEL STOCK -->
+    <div class="panel active" id="panel-stock">
+      <div class="toolbar">
+        <input type="text" id="searchStock" placeholder="Filtrar por artículo, número de lote o andén...">
+        <select id="filterEstatusStock"><option value="">Todos los Estatus</option></select>
+        <span class="count" id="countStock"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="tableStock">
+          <thead><tr>
+            <th data-key="item">Item</th>
+            <th data-key="lote">Lote</th>
+            <th data-key="cantidad">Cantidad</th>
+            <th data-key="planta">Planta</th>
+            <th data-key="ubicacion">Ubicación</th>
+            <th data-key="estatus">Estatus</th>
+            <th data-key="fechaEntrada">Fecha Entrada</th>
+            <th data-key="antiguedad">Antigüedad</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PANEL WIP -->
+    <div class="panel" id="panel-wip">
+      <div class="toolbar">
+        <input type="text" id="searchWIP" placeholder="Buscar lote en proceso, operación o parte...">
+        <select id="filterOperacionWIP"><option value="">Todas las Operaciones / Estatus</option></select>
+        <span class="count" id="countWIP"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="tableWIP">
+          <thead><tr>
+            <th data-key="item">Número Parte</th>
+            <th data-key="lote">Lote WIP</th>
+            <th data-key="cantidad">Cantidad</th>
+            <th data-key="operacion">Estatus / Operación</th>
+            <th data-key="fechaEntrada">Fecha Ingreso</th>
+            <th data-key="antiguedad">Antigüedad</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PANEL ACABADO -->
+    <div class="panel" id="panel-proceso">
+      <div class="toolbar">
+        <input type="text" id="searchProceso" placeholder="Filtrar por código PT, lote final o solicitante...">
+        <select id="filterReasignado"><option value="">Toda la Demanda (Con/Sin Reasignar)</option><option value="si">Solo Lotes Reasignados</option><option value="no">Sin Reasignaciones</option></select>
+        <span class="count" id="countProceso"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="tableProceso">
+          <thead><tr>
+            <th data-key="pt">PT Final</th>
+            <th data-key="id">Lote Corriente</th>
+            <th data-key="cantidad">Cantidad</th>
+            <th data-key="idCrustOrigen">Lote Raíz (Crust)</th>
+            <th data-key="fechaOriginal">Lanzamiento</th>
+            <th data-key="antiguedad">Antigüedad</th>
+            <th data-key="movimientos">Cadena Flujo</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PANEL BUSCAR -->
+    <div class="panel" id="panel-buscar">
+      <div class="lookup-box">
+        <input type="text" id="lookupInput" placeholder="Escriba el identificador de lote a auditar..." autocomplete="off">
+        <div id="lookupResult"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="overlay" id="modalOverlay">
+  <div class="modal">
+    <span class="close" id="modalClose">×</span>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   1. PARSER NATIVO XLSX (Vía DecompressionStream & DOM)
+   ============================================================ */
+async function inflateRaw(bytes){
+  const ds = new DecompressionStream('deflate-raw');
+  const writer = ds.writable.getWriter();
+  writer.write(bytes); writer.close();
+  const chunks = [];
+  const reader = ds.readable.getReader();
+  let total = 0;
+  while(true){
+    const {value, done} = await reader.read();
+    if(done) break;
+    chunks.push(value); total += value.length;
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for(const c of chunks){ out.set(c, off); off += c.length; }
+  return out;
+}
+
+function u16(dv, o){ return dv.getUint16(o, true); }
+function u32(dv, o){ return dv.getUint32(o, true); }
+
+async function readZip(arrayBuffer){
+  const bytes = new Uint8Array(arrayBuffer);
+  const dv = new DataView(arrayBuffer);
+  let eocd = -1;
+  const minOff = Math.max(0, bytes.length - 65557);
+  for(let i = bytes.length - 22; i >= minOff; i--){
+    if(u32(dv,i) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd === -1) throw new Error('Estructura de archivo inválida (.xlsx corrupto).');
+  const cdOffset = u32(dv, eocd+16);
+  const cdCount = u16(dv, eocd+10);
+  let p = cdOffset;
+  const central = [];
+  for(let i=0;i<cdCount;i++){
+    const method = u16(dv, p+10);
+    const compSize = u32(dv, p+20);
+    const nameLen = u16(dv, p+28);
+    const extraLen = u16(dv, p+30);
+    const commentLen = u16(dv, p+32);
+    const localHeaderOffset = u32(dv, p+42);
+    const nameBytes = bytes.slice(p+46, p+46+nameLen);
+    const name = new TextDecoder('utf-8').decode(nameBytes);
+    central.push({name, method, compSize, localHeaderOffset});
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  const files = {};
+  for(const entry of central){
+    const lp = entry.localHeaderOffset;
+    const nameLen = u16(dv, lp+26);
+    const extraLen = u16(dv, lp+28);
+    const dataStart = lp + 30 + nameLen + extraLen;
+    const compData = bytes.slice(dataStart, dataStart + entry.compSize);
+    files[entry.name] = { method: entry.method, data: compData };
+  }
+  return files;
+}
+
+async function getFileText(zipFiles, name){
+  const f = zipFiles[name]; if(!f) return null;
+  let bytes;
+  if(f.method === 0){ bytes = f.data; }
+  else if(f.method === 8){ bytes = await inflateRaw(f.data); }
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+function colRefToIndex(ref){
+  const m = ref.match(/^([A-Z]+)/); if(!m) return 0;
+  let idx = 0;
+  for(const ch of m[1]){ idx = idx*26 + (ch.charCodeAt(0) - 64); }
+  return idx - 1;
+}
+
+function parseSharedStrings(xmlText){
+  if(!xmlText) return [];
+  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+  const siNodes = doc.getElementsByTagName('si');
+  const out = [];
+  for(let i=0;i<siNodes.length;i++){
+    const tNodes = siNodes[i].getElementsByTagName('t');
+    let text = '';
+    for(let j=0;j<tNodes.length;j++){ text += tNodes[j].textContent; }
+    out.push(text);
+  }
+  return out;
+}
+
+function parseSheetRows(xmlText, sharedStrings){
+  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+  const rowNodes = doc.getElementsByTagName('row');
+  const rows = [];
+  for(let i=0;i<rowNodes.length;i++){
+    const rowNode = rowNodes[i];
+    const cellNodes = rowNode.getElementsByTagName('c');
+    const rowArr = [];
+    for(let j=0;j<cellNodes.length;j++){
+      const c = cellNodes[j];
+      const ref = c.getAttribute('r') || '';
+      const idx = colRefToIndex(ref);
+      const type = c.getAttribute('t');
+      let value = null;
+      if(type === 's'){
+        const vNode = c.getElementsByTagName('v')[0];
+        const sIdx = vNode ? parseInt(vNode.textContent, 10) : -1;
+        value = sharedStrings[sIdx] !== undefined ? sharedStrings[sIdx] : '';
+      } else if(type === 'inlineStr'){
+        const isNode = c.getElementsByTagName('is')[0];
+        value = isNode ? isNode.textContent : '';
+      } else {
+        const vNode = c.getElementsByTagName('v')[0];
+        if(vNode && vNode.textContent !== ''){
+          const num = parseFloat(vNode.textContent);
+          value = isNaN(num) ? vNode.textContent : num;
+        }
+      }
+      while(rowArr.length < idx) rowArr.push(null);
+      rowArr[idx] = value;
+    }
+    rows.push(rowArr);
+  }
+  return rows;
+}
+
+async function readWorkbook(file){
+  const buf = await file.arrayBuffer();
+  const zip = await readZip(buf);
+  const wbXml = await getFileText(zip, 'xl/workbook.xml');
+  const relsXml = await getFileText(zip, 'xl/_rels/workbook.xml.rels');
+  const wbDoc = new DOMParser().parseFromString(wbXml, 'application/xml');
+  const sheetNodes = wbDoc.getElementsByTagName('sheet');
+  const relsDoc = new DOMParser().parseFromString(relsXml, 'application/xml');
+  const relNodes = relsDoc.getElementsByTagName('Relationship');
+  const relMap = {};
+  for(let i=0;i<relNodes.length;i++){
+    relMap[relNodes[i].getAttribute('Id')] = relNodes[i].getAttribute('Target');
+  }
+  const sharedStringsXml = await getFileText(zip, 'xl/sharedStrings.xml');
+  const sharedStrings = parseSharedStrings(sharedStringsXml);
+  const sheets = [];
+  for(let i=0;i<sheetNodes.length;i++){
+    const name = sheetNodes[i].getAttribute('name');
+    const rId = sheetNodes[i].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id') || sheetNodes[i].getAttribute('r:id');
+    let target = relMap[rId]; if(!target) continue;
+    if(!target.startsWith('worksheets')) target = 'worksheets/' + target.split('/').pop();
+    const sheetXml = await getFileText(zip, 'xl/' + target); if(!sheetXml) continue;
+    const rows = parseSheetRows(sheetXml, sharedStrings);
+    sheets.push({name, rows});
+  }
+  return sheets;
+}
+
+/* ============================================================
+   2. TRATAMIENTO Y EXTRACTORES LOGÍSTICOS
+   ============================================================ */
+// Diccionario de mapeo para los procesos de WIP
+const MAPEO_PROCESOS = {
+  "10": "ORDEN CREADA", 
+  "30": "ORDEN IMPRESA",
+  "45": "ORDEN ASIGNADA",
+  "5A": "RASPADO",
+  "5B": "RECURTIDO",
+  "5C": "SECADO",
+  "M1": "ALFA DRY",
+  "M2": "RECURTIDO EN DURLI",
+  "M3": "SECADO EN DURLI",
+  "M4": "SECADO EN HQL",
+  "M5": "SECADO EN CURFIMEX",
+  "M6": "SECADO EN MAB",
+  "M7": "RECURTIDO EN MAB",
+  "M8": "SECADO EN PANAMERICANA",
+  "5E": "INSPECCION MAQUILA",
+  "5H": "ABATANADO",
+  "5I": "SIMBRA",
+  "5U": "MARCADO DE FIERROS",
+  "5J": "INSPECCION PREACABADO",
+  "5K": "ALMACEN PREACABADO",
+  "5L": "MOSSBACK",
+  "5M": "BASE",
+  "PB": "PRE-BASE",
+  "PL": "PULIDO",
+  "5N": "REPOSO",
+  "5Y": "GRABADO",
+  "5P": "TOP",
+  "MQ": "MAQUILA",
+  "PK": "PROBREAK"
+};
+
+function normalize(s){
+  return (s===null||s===undefined) ? '' : s.toString().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+}
+function excelSerialToDate(serial){
+  if(typeof serial !== 'number') return null;
+  const d = new Date(Math.floor(serial - 25569) * 86400 * 1000);
+  return isNaN(d.getTime()) ? null : d;
+}
+function toISODate(d){ return d ? d.toISOString().slice(0,10) : null; }
+function daysBetween(d1, d2){ return Math.round((d2.setHours(0,0,0,0) - new Date(d1).setHours(0,0,0,0)) / 86400000); }
+function fmtDate(iso){ if(!iso) return '—'; const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function findCol(headerRow, keyword){
+  if(!headerRow) return -1;
+  return headerRow.findIndex(cell => normalize(cell).includes(keyword));
+}
+function findHeaderRowIndex(keywords_list, rows){
+  for(let i=0;i<Math.min(rows.length, 20);i++){
+    const text = (rows[i] || []).map(normalize).join('|');
+    if(keywords_list.every(k => text.includes(k))) return i;
+  }
+  return -1;
+}
+
+function extractStock(rows){
+  const idx = findHeaderRowIndex(['CANTIDAD','LOTE'], rows);
+  if(idx === -1) throw new Error('Hoja STOCK no estructurada correctamente.');
+  const h = rows[idx];
+  const col = { planta: findCol(h,'PLANTA'), item: findCol(h,'PARTE'), cant: findCol(h,'CANTIDAD'), est: findCol(h,'ESTATUS'), ubi: findCol(h,'UBICACION'), lote: findCol(h,'LOTE') };
+  return rows.slice(idx+1).filter(r => r && typeof r[col.cant] === 'number').map(r => ({
+    planta: (r[col.planta]||'').toString(), item: (r[col.item]||'').toString(), cantidad: r[col.cant], estatus: (r[col.est]||'').toString(), ubicacion: (r[col.ubi]||'').toString(), lote: (r[col.lote]||'').toString()
+  }));
+}
+
+function extractWIP(rows){
+  const idx = findHeaderRowIndex(['LOTE','CANTIDAD'], rows);
+  if(idx === -1) return [];
+  const h = rows[idx];
+  const col = { 
+    item: findCol(h,'PARTE') !== -1 ? findCol(h,'PARTE') : findCol(h,'NUMERO DE PARTE'), 
+    lote: findCol(h,'LOTE'), 
+    cant: findCol(h,'CANTIDAD'), 
+    oper: findCol(h,'ESTATUS') 
+  };
+  
+  return rows.slice(idx+1).filter(r => r && typeof r[col.cant] === 'number').map(r => {
+    const codigoEstatus = (r[col.oper] || '').toString().trim().toUpperCase();
+    // Traduce usando el diccionario, si no existe mantiene el código o asigna 'PROCESO'
+    const procesoTexto = MAPEO_PROCESOS[codigoEstatus] || codigoEstatus || 'PROCESO';
+
+    return {
+      item: (r[col.item]||'').toString(), 
+      lote: (r[col.lote]||'').toString(), 
+      cantidad: r[col.cant], 
+      operacion: procesoTexto
+    };
+  });
+}
+
+function extractAsignaciones(rows){
+  const idx = findHeaderRowIndex(['ITEM','LOTE ACABADO'], rows);
+  if(idx === -1) throw new Error('Hoja ASIGNACIONES no estructurada correctamente.');
+  const h = rows[idx];
+  const col = { fecha: findCol(h,'FECHA'), item: findCol(h,'ITEM'), loteAc: findCol(h,'LOTE ACABADO'), cant: findCol(h,'CANTIDAD'), com: findCol(h,'COMENTARIO'), idCrust: findCol(h,'ID CRUST') };
+  return rows.slice(idx+1).filter(r => r && typeof r[col.cant] === 'number').map(r => ({
+    fecha: toISODate(excelSerialToDate(r[col.fecha])), pt: (r[col.item]||'').toString(), loteAcabado: (r[col.loteAc]||'').toString(), cantidad: r[col.cant], comentario: (r[col.com]||'').toString(), idCrust: (r[col.idCrust]||'').toString()
+  }));
+}
+
+function extractReasignaciones(rows){
+  const idx = findHeaderRowIndex(['LOTE ORIGINAL','NUEVO ID'], rows);
+  if(idx === -1) return [];
+  const h = rows[idx];
+  const col = { fecha: findCol(h,'FECHA'), loteOrig: findCol(h,'LOTE ORIGINAL'), nuevoId: findCol(h,'NUEVO ID'), ptN: findCol(h,'PT'), cantN: findCol(h,'CANTIDAD'), sol: findCol(h,'SOLICITA'), est: findCol(h,'ESTATUS') };
+  return rows.slice(idx+1).filter(r => r && r[col.loteOrig] && r[col.nuevoId]).map(r => ({
+    fecha: toISODate(excelSerialToDate(r[col.fecha])), loteOriginal: r[col.loteOrig].toString(), nuevoId: r[col.nuevoId].toString().replace(/\s+/g,''), ptNuevo: (r[col.ptN]||'').toString(), cantidadNueva: typeof r[col.cantN]==='number'?r[col.cantN]:0, solicita: (r[col.sol]||'').toString(), estatus: (r[col.est]||'').toString()
+  }));
+}
+
+/* ============================================================
+   3. ESTADOS Y MODELADO DE NEGOCIO
+   ============================================================ */
+let STATE = { stock: [], wip: [], asignaciones: [], reasignaciones: [], backup: { firstSeen:{}, overrides:{} }, backupLoaded: false };
+
+function buildStockModel(){
+  const today = toISODate(new Date());
+  return STATE.stock.map(row => {
+    const override = STATE.backup.overrides[row.lote];
+    let fecha = override || STATE.backup.firstSeen[row.lote] || today;
+    if(!override && !STATE.backup.firstSeen[row.lote]) STATE.backup.firstSeen[row.lote] = today;
+    return { ...row, fechaEntrada: fecha, esAproximada: !override, antiguedad: daysBetween(fecha, new Date()) };
+  });
+}
+
+function buildWIPModel(){
+  const today = toISODate(new Date());
+  return STATE.wip.map(row => {
+    const override = STATE.backup.overrides[row.lote];
+    let fecha = override || STATE.backup.firstSeen[row.lote] || today;
+    if(!override && !STATE.backup.firstSeen[row.lote]) STATE.backup.firstSeen[row.lote] = today;
+    return { ...row, fechaEntrada: fecha, esAproximada: !override, antiguedad: daysBetween(fecha, new Date()) };
+  });
+}
+
+function buildProcesoModel(){
+  const reasigFrom = {};
+  STATE.reasignaciones.forEach(r => { if(!reasigFrom[r.loteOriginal]) reasigFrom[r.loteOriginal] = []; reasigFrom[r.loteOriginal].push(r); });
+  const activos = [];
+
+  function resolve(node, historial, visited){
+    if(visited.has(node.id)){ activos.push({...node, historial}); return; }
+    const children = reasigFrom[node.id];
+    if(!children || !children.length){ activos.push({...node, historial}); return; }
+    const nextV = new Set(visited); nextV.add(node.id);
+    children.forEach(c => {
+      resolve({ id: c.nuevoId, pt: c.ptNuevo, cantidad: c.cantidadNueva, fechaOriginal: node.fechaOriginal, idCrustOrigen: node.idCrustOrigen },
+        [...historial, { tipo:'reasignacion', fecha: c.fecha, deId: node.id, aId: c.nuevoId, cantidad: c.cantidadNueva, pt: c.ptNuevo, comentario: c.comentario, solicita: c.solicita, estatus: c.estatus }], nextV);
+    });
+  }
+
+  STATE.asignaciones.forEach(a => {
+    resolve({ id: a.loteAcabado, pt: a.pt, cantidad: a.cantidad, fechaOriginal: a.fecha, idCrustOrigen: a.idCrust }, [{ tipo:'asignacion', fecha:a.fecha, cantidad:a.cantidad, pt:a.pt, comentario:a.comentario, idCrust:a.idCrust }], new Set());
+  });
+
+  return activos.map(n => ({
+    ...n, antiguedad: n.fechaOriginal ? daysBetween(n.fechaOriginal, new Date()) : null, movimientos: n.historial.length, reasignaciones: n.historial.filter(h=>h.tipo==='reasignacion').length
+  }));
+}
+
+function buildLookupIndex(){
+  const maps = { stock: {}, wip: {}, asigL: {}, asigC: {}, reasO: {}, reasN: {} };
+  STATE.stock.forEach(s => maps.stock[s.lote] = s);
+  STATE.wip.forEach(w => maps.wip[w.lote] = w);
+  STATE.asignaciones.forEach(a => { maps.asigL[a.loteAcabado] = a; if(!maps.asigC[a.idCrust]) maps.asigC[a.idCrust]=[]; maps.asigC[a.idCrust].push(a); });
+  STATE.reasignaciones.forEach(r => { if(!maps.reasO[r.loteOriginal]) maps.reasO[r.loteOriginal]=[]; maps.reasO[r.loteOriginal].push(r); maps.reasN[r.nuevoId] = r; });
+
+  return function(q){
+    if(!q) return null; const events = [];
+    if(maps.stock[q]){ const s = maps.stock[q]; events.push({fecha:null, tipo:'Stock Crust', detalle:`${s.cantidad} pzas · Item: ${s.item} · Ubi: ${s.ubicacion}`}); }
+    if(maps.wip[q]){ const w = maps.wip[q]; events.push({fecha:null, tipo:'Inventario WIP', detalle:`${w.cantidad} pzas en Área/Operación: ${w.operacion}`}); }
+    (maps.asigC[q]||[]).forEach(a => events.push({fecha:a.fecha, tipo:'Asignado desde Crust', detalle:`${a.cantidad} pzas → Acabado: ${a.loteAcabado}`}));
+    if(maps.asigL[q]){ const a = maps.asigL[q]; events.push({fecha:a.fecha, tipo:'Ingreso a Producción', detalle:`PT: ${a.pt} (Origen Crust: ${a.idCrust})`}); }
+    (maps.reasO[q]||[]).forEach(r => events.push({fecha:r.fecha, tipo:'Salida por Reasignación', detalle:`Destino Lote: ${r.nuevoId} · Cant: ${r.cantidadNueva}`}));
+    if(maps.reasN[q]){ const r = maps.reasN[q]; events.push({fecha:r.fecha, tipo:'Origen de Reasignación', detalle:`Proviene de: ${r.loteOriginal} · Solicitó: ${r.solicita}`}); }
+    return events.length ? { found: true, events: events.sort((a,b)=>(a.fecha||'') < (b.fecha||'') ? -1 : 1) } : { found: false };
+  }
+}
+
+/* ============================================================
+   4. RENDERIZADO DINÁMICO & INTERFAZ GRÁFICA
+   ============================================================ */
+let sortState = { stock: {key:'antiguedad', dir:'desc'}, wip: {key:'antiguedad', dir:'desc'}, proceso: {key:'antiguedad', dir:'desc'} };
+let lookupFn = null;
+
+function setStatus(msg, lvl){
+  document.getElementById('statusLine').innerHTML = `<span class="dot ${lvl==='ok'?'ok':lvl==='warn'?'warn':'off'}"></span>${msg}`;
+}
+
+function renderSummary(st, wp, pr){
+  const sum = (arr)=>arr.reduce((s,r)=>s+(r.cantidad||0),0);
+  const cards = [
+    { label: 'Piezas Stock Crust', value: sum(st).toLocaleString(), sub: `${st.length} lotes`, cls:'' },
+    { label: 'Piezas en WIP', value: sum(wp).toLocaleString(), sub: `${wp.length} lotes activos`, cls:'wip' },
+    { label: 'Piezas en Acabado', value: sum(pr).toLocaleString(), sub: `${pr.length} órdenes finales`, cls:'acabado' },
+    { label: 'Gran Total Planta', value: (sum(st)+sum(wp)+sum(pr)).toLocaleString(), sub: 'Inventario Consolidado', cls:'alert' }
+  ];
+  document.getElementById('summaryCards').innerHTML = cards.map(c => `
+    <div class="card ${c.cls}">
+      <div class="label">${c.label}</div>
+      <div class="value">${c.value}</div>
+      <div class="sub">${c.sub}</div>
+    </div>`).join('');
+}
+
+function sortRows(arr, s){
+  return [...arr].sort((a,b)=>{
+    let av = a[s.key], bv = b[s.key];
+    if(typeof av==='string') { av=av.toLowerCase(); bv=bv.toLowerCase(); }
+    return av < bv ? (s.dir==='asc'?-1:1) : (s.dir==='asc'?1:-1);
+  });
+}
+
+function renderStockTable(){
+  const model = buildStockModel();
+  const q = normalize(document.getElementById('searchStock').value);
+  const fEst = document.getElementById('filterEstatusStock').value;
+  
+  const sel = document.getElementById('filterEstatusStock');
+  if(sel.options.length <= 1) {
+    new Set(model.map(r=>r.estatus).filter(Boolean)).forEach(e => sel.add(new Option(e,e)));
+  }
+
+  let data = model.filter(r => (!fEst || r.estatus === fEst) && (!q || normalize(r.item).includes(q) || normalize(r.lote).includes(q)));
+  data = sortRows(data, sortState.stock);
+  document.getElementById('countStock').textContent = `${data.length} lotes · ${data.reduce((s,r)=>s+r.cantidad,0)} pzas`;
+
+  document.querySelector('#tableStock tbody').innerHTML = data.map(r=>`
+    <tr data-lote="${r.lote}" data-source="stock">
+      <td>${r.item}</td><td class="mono">${r.lote}</td><td class="mono">${r.cantidad}</td><td>${r.planta||'—'}</td><td>${r.ubicacion||'—'}</td>
+      <td>${r.estatus?`<span class="tag-chip">${r.estatus}</span>`:'—'}</td><td class="mono">${fmtDate(r.fechaEntrada)}</td>
+      <td><span class="pill ${r.antiguedad<=7?'age-fresh':r.antiguedad<=21?'age-mid':'age-old'}">${r.antiguedad}d</span></td>
+    </tr>`).join('');
+}
+
+function renderWIPTable(){
+  const model = buildWIPModel();
+  const q = normalize(document.getElementById('searchWIP').value);
+  const fOp = document.getElementById('filterOperacionWIP').value;
+
+  const sel = document.getElementById('filterOperacionWIP');
+  if(sel.options.length <= 1) {
+    new Set(model.map(r=>r.operacion).filter(Boolean)).forEach(o => sel.add(new Option(o,o)));
+  }
+
+  let data = model.filter(r => (!fOp || r.operacion === fOp) && (!q || normalize(r.item).includes(q) || normalize(r.lote).includes(q) || normalize(r.operacion).includes(q)));
+  data = sortRows(data, sortState.wip);
+  document.getElementById('countWIP').textContent = `${data.length} lotes en tránsito · ${data.reduce((s,r)=>s+r.cantidad,0)} pzas`;
+
+  document.querySelector('#tableWIP tbody').innerHTML = data.map(r=>`
+    <tr data-lote="${r.lote}" data-source="wip">
+      <td>${r.item}</td><td class="mono">${r.lote}</td><td class="mono">${r.cantidad}</td><td><span class="tag-chip purple">${r.operacion}</span></td>
+      <td class="mono">${fmtDate(r.fechaEntrada)}</td><td><span class="pill ${r.antiguedad<=7?'age-fresh':r.antiguedad<=21?'age-mid':'age-old'}">${r.antiguedad}d</span></td>
+    </tr>`).join('');
+}
+
+function renderProcesoTable(){
+  const model = buildProcesoModel();
+  const q = normalize(document.getElementById('searchProceso').value);
+  const fHe = document.getElementById('filterReasignado').value;
+
+  let data = model.filter(r => (fHe==='si'? r.reasignaciones>0 : fHe==='no'? r.reasignaciones===0 : true) && (!q || normalize(r.pt).includes(q) || normalize(r.id).includes(q)));
+  data = sortRows(data, sortState.proceso);
+  document.getElementById('countProceso').textContent = `${data.length} lotes terminados · ${data.reduce((s,r)=>s+r.cantidad,0)} pzas`;
+
+  document.querySelector('#tableProceso tbody').innerHTML = data.map(r=>`
+    <tr data-lote="${r.id}" data-source="proceso">
+      <td>${r.pt}</td><td class="mono">${r.id}</td><td class="mono">${r.cantidad}</td><td class="mono">${r.idCrustOrigen||'—'}</td>
+      <td class="mono">${fmtDate(r.fechaOriginal)}</td><td><span class="pill ${r.antiguedad<=14?'age-fresh':'age-old'}">${r.antiguedad||0}d</span></td>
+      <td>${r.movimientos} evento(s)</td>
+    </tr>`).join('');
+}
+
+function openModal(lote, src){
+  const modal = document.getElementById('modalBody');
+  if(src === 'proceso'){
+    const n = buildProcesoModel().find(x=>x.id===lote); if(!n) return;
+    modal.innerHTML = `<h2>Lote Acabado: ${n.id}</h2><p>PT: ${n.pt} · Volumen: ${n.cantidad} pzas</p>
+      <div class="timeline">${n.historial.map(h=>`<div class="tl-item"><div class="tl-date">${fmtDate(h.fecha)}</div><div class="tl-title">${h.tipo.toUpperCase()}</div><div class="tl-detail">${h.cantidad} pzas · Comentario: ${h.comentario||'—'}</div></div>`).join('')}</div>`;
+  } else {
+    const isW = src === 'wip';
+    const s = isW ? buildWIPModel().find(x=>x.lote===lote) : buildStockModel().find(x=>x.lote===lote);
+    if(!s) return;
+    modal.innerHTML = `<h2>Ajuste de Registro: ${s.lote}</h2><p>Item/Parte: ${s.item}</p>
+      <label style="font-size:12px; color:var(--cream-dim)">Sobrescribir Fecha Real de Ingreso:</label><br>
+      <input type="date" id="overrideDate" value="${s.fechaEntrada}" style="margin:8px 0; padding:6px; background:var(--bg-alt); border:1px solid var(--border); color:#fff;"><br>
+      <button class="btn primary" id="saveOverride">Validar Cambios</button>`;
+    document.getElementById('saveOverride').onclick = () => {
+      STATE.backup.overrides[lote] = document.getElementById('overrideDate').value;
+      document.getElementById('modalOverlay').classList.remove('show');
+      isW ? renderWIPTable() : renderStockTable();
+    };
+  }
+  document.getElementById('modalOverlay').classList.add('show');
+}
+
+function renderLookup(query){
+  const el = document.getElementById('lookupResult'); if(!query){ el.innerHTML=''; return; }
+  const res = lookupFn(query);
+  if(!res || !res.found) { el.innerHTML = `<p class="footnote">Ninguna coincidencia en el mapeo multicapa.</p>`; return; }
+  el.innerHTML = `<div class="timeline">${res.events.map(e=>`<div class="tl-item"><div class="tl-date">${e.fecha?fmtDate(e.fecha):'Actualidad'}</div><div class="tl-title">${e.tipo}</div><div class="tl-detail">${e.detail || e.detalle}</div></div>`).join('')}</div>`;
+}
+
+function renderAll(){
+  // Limpiar selectores dinámicos al recargar archivos nuevos
+  document.getElementById('filterEstatusStock').innerHTML = '<option value="">Todos los Estatus</option>';
+  document.getElementById('filterOperacionWIP').innerHTML = '<option value="">Todas las Operaciones / Estatus</option>';
+  
+  renderSummary(buildStockModel(), buildWIPModel(), buildProcesoModel());
+  renderStockTable(); renderWIPTable(); renderProcesoTable();
+  lookupFn = buildLookupIndex();
+}
+
+/* ============================================================
+   5. LISTENERS Y DISPARADORES CENTRALES
+   ============================================================ */
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active'); 
+    document.getElementById('panel-'+tab.dataset.tab).classList.add('active');
+  });
+});
+
+document.getElementById('searchStock').addEventListener('input', renderStockTable);
+document.getElementById('filterEstatusStock').addEventListener('change', renderStockTable);
+document.getElementById('searchWIP').addEventListener('input', renderWIPTable);
+document.getElementById('filterOperacionWIP').addEventListener('change', renderWIPTable);
+document.getElementById('searchProceso').addEventListener('input', renderProcesoTable);
+document.getElementById('filterReasignado').addEventListener('change', renderProcesoTable);
+document.getElementById('lookupInput').addEventListener('input', (e)=>renderLookup(e.target.value.trim()));
+
+const setupClickRow = (selector, src) => {
+  document.querySelector(selector).addEventListener('click', (e)=>{
+    const tr = e.target.closest('tr[data-lote]'); if(tr) openModal(tr.dataset.lote, src || tr.dataset.source);
+  });
+};
+setupClickRow('#tableStock tbody'); setupClickRow('#tableWIP tbody', 'wip'); setupClickRow('#tableProceso tbody');
+document.getElementById('modalClose').onclick = () => document.getElementById('modalOverlay').classList.remove('show');
+
+document.getElementById('fileExcel').addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  setStatus('Indexando matrices binarias...','warn');
+  try{
+    const sheets = await readWorkbook(file);
+    let stRows=null, wpRows=null, asRows=null, reRows=null;
+    sheets.forEach(s => {
+      const n = normalize(s.name);
+      if(n.includes('STOCK')) stRows = s.rows;
+      else if(n.includes('WIP')) wpRows = s.rows;
+      else if(n.includes('REASIGN')) reRows = s.rows;
+      else if(n.includes('ASIGN')) asRows = s.rows;
+    });
+    if(!stRows || !asRows) throw new Error('Faltan Hojas Vitales (STOCK o ASIGNACIONES).');
+    
+    STATE.stock = extractStock(stRows);
+    STATE.wip = wpRows ? extractWIP(wpRows) : [];
+    STATE.asignaciones = extractAsignaciones(asRows);
+    STATE.reasignaciones = reRows ? extractReasignaciones(reRows) : [];
+
+    document.getElementById('emptyState').style.display='none';
+    document.getElementById('dashboard').style.display='block';
+    document.getElementById('btnSaveBackup').disabled = false;
+    if(!STATE.backupLoaded) document.getElementById('noBackupWarn').classList.add('show');
+    
+    renderAll();
+    setStatus(`Conexión Establecida: ${file.name} procesado con éxito.`, 'ok');
+  }catch(err){
+    setStatus('Fallo de Estructura: '+err.message, 'off');
+    alert(err.message);
+  }
+});
+
+document.getElementById('fileBackup').addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  try{
+    const data = JSON.parse(await file.text());
+    STATE.backup.firstSeen = data.firstSeen || {};
+    STATE.backup.overrides = data.overrides || {};
+    STATE.backupLoaded = true;
+    document.getElementById('noBackupWarn').classList.remove('show');
+    if(STATE.stock.length) renderAll();
+    alert('Historial sincronizado.');
+  }catch(err){ alert('Archivo JSON inválido.'); }
+});
+
+document.getElementById('btnSaveBackup').addEventListener('click', ()=>{
+  buildStockModel(); buildWIPModel();
+  const blob = new Blob([JSON.stringify({ version: 1, savedAt: new Date().toISOString(), firstSeen: STATE.backup.firstSeen, overrides: STATE.backup.overrides }, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `snapshot_inventario.json`;
+  a.click();
+});
+</script>
+</body>
+</html>
